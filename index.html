@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LMS Bontimedia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'soft': '0 10px 40px -10px rgba(0,0,0,0.05)',
+                        'glow': '0 0 20px rgba(99, 102, 241, 0.4)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-image: 
+                radial-gradient(#cbd5e1 1px, transparent 1px),
+                linear-gradient(-45deg, #e0e7ff, #fae8ff, #dcfce7, #fef08a, #ffedd5);
+            background-size: 24px 24px, 400% 400%;
+            background-position: 0 0, 0% 50%;
+            animation: gradientBG 20s ease infinite;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0 0, 0% 50%; }
+            50% { background-position: 0 0, 100% 50%; }
+            100% { background-position: 0 0, 0% 50%; }
+        }
+        
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        .fade-in-up {
+            animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .alert-box {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            transform: translateX(120%);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .alert-box.show { transform: translateX(0); }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .hover-lift {
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .hover-lift:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 15px 35px -10px rgba(99, 102, 241, 0.25);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col relative selection:bg-indigo-500 selection:text-white">
+    
+    <nav class="glass-nav sticky top-0 z-40 border-b border-white/50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 sm:h-20 items-center">
+                <div class="flex items-center gap-3 cursor-pointer group" onclick="app.render()">
+                    <div class="w-10 h-10 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-lg shadow-slate-900/20 group-hover:rotate-12 transition-transform">
+                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                    </div>
+                    <span class="font-black text-lg sm:text-2xl tracking-tight text-slate-900">LMS <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-fuchsia-500">Bontimedia</span></span>
+                </div>
+                <div class="flex items-center" id="nav-menu">
+                    <!-- Dynamic Menu -->
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow flex flex-col max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 w-full" id="main-content">
+        <!-- Content injected here -->
+    </main>
+
+    <div id="alert-container" class="alert-box bg-white border-l-4 rounded-xl shadow-xl p-4 sm:p-5 w-[calc(100%-40px)] sm:w-auto sm:max-w-sm flex flex-col gap-1 ring-1 ring-slate-100">
+        <strong id="alert-title" class="font-bold text-slate-900 text-sm sm:text-base">Notifikasi</strong>
+        <p id="alert-message" class="text-xs sm:text-sm text-slate-600 font-medium"></p>
+    </div>
+
+    <script>
+        const SCRIPT_URL = ''; // Tempelkan URL Google Apps Script Anda di sini
+
+        const db = {
+            data: {
+                users: [
+                    { id: 'u1', name: 'Bapak/Ibu Guru', username: 'guru', password: '123', role: 'teacher' }
+                ],
+                classes: [], tasks: [], enrollments: [], submissions: []
+            },
+            
+            init: async function() {
+                if (SCRIPT_URL) {
+                    try {
+                        const response = await fetch(SCRIPT_URL, {
+                            method: 'POST',
+                            body: JSON.stringify({ action: 'getData' })
+                        });
+                        const result = await response.json();
+                        if (result.status === 'success' && result.data) {
+                            this.data = { ...this.data, ...result.data };
+                        }
+                    } catch (e) {
+                        console.error('Offline mode fallback.', e);
+                        this.loadLocal();
+                    }
+                } else {
+                    this.loadLocal();
+                }
+            },
+            loadLocal: function() {
+                const localData = localStorage.getItem('lms_data');
+                if (localData) this.data = JSON.parse(localData);
+            },
+            saveLocal: function() {
+                localStorage.setItem('lms_data', JSON.stringify(this.data));
+            },
+            setTable: function(tableName, newTableData) {
+                this.data[tableName] = newTableData;
+                this.saveLocal();
+                if (SCRIPT_URL) {
+                    fetch(SCRIPT_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'saveData', table: tableName, data: newTableData })
+                    }).catch(e => console.error('Sync failed:', e));
+                }
+            },
+            users: () => db.data.users || [],
+            classes: () => db.data.classes || [],
+            tasks: () => db.data.tasks || [],
+            enrollments: () => db.data.enrollments || [],
+            submissions: () => db.data.submissions || []
+        };
+
+        window.app = {
+            currentUser: null,
+
+            init: async function() {
+                // Tampilkan halaman dengan cepat menggunakan local cache dulu jika ada
+                db.loadLocal();
+                this.render();
+                
+                // Ambil data terbaru dari server di background (non-blocking) tanpa membuat user menunggu lama
+                await db.init();
+                const savedUser = localStorage.getItem('lms_currentUser');
+                if (savedUser) {
+                    this.currentUser = JSON.parse(savedUser);
+                }
+                this.render();
+            },
+
+            generateId: () => Date.now().toString(36) + Math.random().toString(36).substr(2),
+
+            showAlert: function(title, message) {
+                const box = document.getElementById('alert-container');
+                document.getElementById('alert-title').innerText = title;
+                document.getElementById('alert-message').innerText = message;
+                
+                box.className = 'alert-box bg-white border-l-4 rounded-xl shadow-2xl p-4 sm:p-5 w-[calc(100%-40px)] sm:w-auto sm:max-w-sm flex flex-col gap-1 ring-1 ring-slate-100';
+                box.classList.add(title.toLowerCase().includes('error') || title.toLowerCase().includes('gagal') || title.toLowerCase().includes('ulangi') ? 'border-rose-500' : 'border-indigo-500');
+                
+                box.classList.add('show');
+                setTimeout(() => box.classList.remove('show'), 3500);
+            },
+
+            getColorTheme: function(str) {
+                const themes = [
+                    { from: 'from-indigo-500', to: 'to-purple-500', light: 'bg-indigo-50', text: 'text-indigo-700' },
+                    { from: 'from-fuchsia-500', to: 'to-pink-500', light: 'bg-fuchsia-50', text: 'text-fuchsia-700' },
+                    { from: 'from-cyan-400', to: 'to-blue-500', light: 'bg-cyan-50', text: 'text-cyan-700' },
+                    { from: 'from-emerald-400', to: 'to-teal-500', light: 'bg-teal-50', text: 'text-teal-700' },
+                    { from: 'from-amber-400', to: 'to-orange-500', light: 'bg-orange-50', text: 'text-orange-700' }
+                ];
+                let sum = 0;
+                for(let i=0; i<str.length; i++) sum += str.charCodeAt(i);
+                return themes[sum % themes.length];
+            },
+
+            getLinkIcon: function(url) {
+                let icon = `<svg class="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" /></svg>`;
+                let label = 'Akses Link';
+                
+                if (url.includes('drive.google') || url.includes('docs.google')) {
+                    icon = `<svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 24 24"><path d="M19.18 13.5c-.17 0-.34.04-.5.11l-3.35 1.58c-.36.17-.5.59-.33.95l1.58 3.35c.11.23.34.38.58.38.08 0 .17-.02.25-.05.36-.17.5-.59.33-.95l-.94-1.99h3.7c.41 0 .75-.34.75-.75s-.34-.75-.75-.75h-2.9l1.69-.8c.36-.17.5-.59.33-.95-.11-.23-.34-.38-.58-.38zm-14.36 0c-.24 0-.47.15-.58.38-.17.36-.03.78.33.95l1.69.8h-2.9c-.41 0-.75.34-.75.75s.34.75.75.75h3.7l-.94 1.99c-.17.36-.03.78.33.95.08.04.17.05.25.05.24 0 .47-.15.58-.38l1.58-3.35c.17-.36.03-.78-.33-.95l-3.35-1.58c-.16-.07-.33-.11-.5-.11zm9.68-9.4c-.17 0-.34.04-.5.11l-3.35 1.58c-.36.17-.5.59-.33.95l1.58 3.35c.11.23.34.38.58.38.08 0 .17-.02.25-.05.36-.17.5-.59.33-.95l-.94-1.99h3.7c.41 0 .75-.34.75-.75s-.34-.75-.75-.75h-2.9l1.69-.8c.36-.17.5-.59.33-.95-.11-.23-.34-.38-.58-.38zm-5 0c-.24 0-.47.15-.58.38-.17.36-.03.78.33.95l1.69.8h-2.9c-.41 0-.75.34-.75.75s.34.75.75.75h3.7l-.94 1.99c-.17.36-.03.78.33.95.08.04.17.05.25.05.24 0 .47-.15.58-.38l1.58-3.35c.17-.36.03-.78-.33-.95L9.5 4.21c-.16-.07-.33-.11-.5-.11z"/></svg>`;
+                    label = url.includes('forms') ? 'Buka Form/Kuis' : 'Materi Google';
+                } else if (url.includes('youtube.com') || url.includes('youtu.be')) {
+                    icon = `<svg class="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`;
+                    label = 'Tonton Video';
+                }
+
+                return `<a href="${url}" target="_blank" class="inline-flex items-center px-4 py-2.5 rounded-[12px] bg-slate-50 border border-slate-200 text-slate-700 hover:text-indigo-600 hover:border-indigo-300 hover:shadow-sm font-semibold text-sm transition-all group">
+                            <span class="text-slate-400 group-hover:text-indigo-500 transition-colors">${icon}</span> ${label}
+                        </a>`;
+            },
+
+            login: function(event) {
+                event.preventDefault();
+                const user = String(document.getElementById('username').value).trim();
+                const pass = String(document.getElementById('password').value).trim();
+                
+                // Pencarian user instant
+                const foundUser = db.users().find(u => String(u.username) === user && String(u.password) === pass);
+                if (foundUser) {
+                    this.currentUser = foundUser;
+                    localStorage.setItem('lms_currentUser', JSON.stringify(foundUser));
+                    this.showAlert('Berhasil', `Halo, ${foundUser.name}!`);
+                    this.render();
+                } else {
+                    this.showAlert('Error', 'Username atau password salah.');
+                }
+            },
+
+            register: function(event) {
+                event.preventDefault();
+                const name = document.getElementById('reg-name').value.trim();
+                const className = document.getElementById('reg-class').value.trim();
+                const username = document.getElementById('reg-username').value.trim();
+                const pass = document.getElementById('reg-password').value.trim();
+
+                const users = db.users();
+                if(users.find(u => String(u.username) === username)) {
+                    this.showAlert('Gagal', 'Username sudah dipakai. Pilih yang lain.');
+                    return;
+                }
+
+                const newUser = { id: this.generateId(), name, className, username, password: pass, role: 'student' };
+                users.push(newUser);
+                db.setTable('users', users);
+                
+                this.currentUser = newUser;
+                localStorage.setItem('lms_currentUser', JSON.stringify(newUser));
+                this.showAlert('Berhasil', `Akun selesai dibuat, ${name}!`);
+                this.render();
+            },
+
+            logout: function() {
+                this.currentUser = null;
+                localStorage.removeItem('lms_currentUser');
+                this.render();
+            },
+
+            render: function() {
+                const nav = document.getElementById('nav-menu');
+                if (!this.currentUser) {
+                    nav.innerHTML = '';
+                    this.renderLogin();
+                } else {
+                    nav.innerHTML = `
+                        <div class="flex items-center gap-3 sm:gap-4">
+                            <div class="text-right hidden sm:block">
+                                <p class="text-[10px] text-slate-500 font-extrabold uppercase tracking-widest">${this.currentUser.role === 'teacher' ? 'Instruktur' : 'Siswa'}</p>
+                                <p class="text-sm font-bold text-slate-900">${this.currentUser.name}</p>
+                            </div>
+                            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-900 flex items-center justify-center font-bold text-white text-sm shadow-sm ring-2 ring-slate-100 ring-offset-2">
+                                ${this.currentUser.name.charAt(0).toUpperCase()}
+                            </div>
+                            <button onclick="app.logout()" class="ml-1 p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-colors">
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+                            </button>
+                        </div>
+                    `;
+                    this.currentUser.role === 'teacher' ? this.renderTeacherDashboard() : this.renderStudentDashboard();
+                }
+            },
+
+            renderLoading: function() {
+                document.getElementById('main-content').innerHTML = `
+                    <div class="flex flex-col justify-center items-center h-[60vh] w-full fade-in-up">
+                        <div class="w-12 h-12 border-4 border-slate-200 border-t-slate-900 rounded-full animate-spin mb-4"></div>
+                        <p class="text-slate-500 font-bold text-sm animate-pulse">Menyiapkan Sistem...</p>
+                    </div>`;
+            },
+
+            renderLogin: function() {
+                const html = `
+                <div class="w-full max-w-md mx-auto fade-in-up mt-4 sm:mt-10">
+                    <div class="bg-white/85 backdrop-blur-xl rounded-[2rem] shadow-soft border border-white p-6 sm:p-10 relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-bl-[100px] -z-10"></div>
+                        <div class="text-center mb-8">
+                            <h2 class="text-3xl font-black text-slate-900">Masuk</h2>
+                            <p class="text-slate-500 mt-2 text-sm font-medium leading-relaxed">Silahkan login menggunakan Username dan Password yang sudah Anda tulis saat Daftar Akun</p>
+                        </div>
+                        <form onsubmit="app.login(event)" class="space-y-5">
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-1.5">Username</label>
+                                <input type="text" id="username" required class="block w-full bg-slate-50/50 border border-slate-200 rounded-2xl py-3.5 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 text-sm font-semibold transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-1.5">Password</label>
+                                <input type="password" id="password" required class="block w-full bg-slate-50/50 border border-slate-200 rounded-2xl py-3.5 px-4 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 text-sm font-semibold transition-all">
+                            </div>
+                            <div class="pt-2">
+                                <button type="submit" class="w-full py-4 px-4 rounded-2xl shadow-lg shadow-indigo-500/25 text-sm font-bold text-white bg-gradient-to-r from-slate-900 to-slate-800 hover:scale-[1.02] transition-transform">
+                                    Login
+                                </button>
+                            </div>
+                        </form>
+                        <div class="mt-8 text-center pt-6 border-t border-slate-100">
+                            <p class="text-sm font-medium text-slate-500">Belum punya akun? <a href="#" onclick="app.renderRegister(event)" class="text-indigo-600 font-bold hover:text-indigo-700 hover:underline transition-colors">Daftar di sini</a></p>
+                        </div>
+                    </div>
+                </div>`;
+                document.getElementById('main-content').innerHTML = html;
+            },
+
+            renderRegister: function(event) {
+                if(event) event.preventDefault();
+                const html = `
+                <div class="w-full max-w-md mx-auto fade-in-up mt-4 sm:mt-8">
+                    <div class="bg-white rounded-[2rem] shadow-soft border border-slate-100 p-6 sm:p-10 relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-sky-50 rounded-bl-[100px] -z-10"></div>
+                        <div class="text-center mb-8">
+                            <h2 class="text-3xl font-black text-slate-900">Daftar Akun</h2>
+                            <p class="text-slate-500 mt-2 text-sm font-medium">Bergabung ke kelas digital.</p>
+                        </div>
+                        <form onsubmit="app.register(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-1.5">Nama Lengkap</label>
+                                <input type="text" id="reg-name" required class="block w-full bg-slate-50 border border-slate-200 rounded-[14px] py-3 px-4 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-sm font-semibold">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-bold text-slate-700 mb-1.5">Kelas</label>
+                                    <input type="text" id="reg-class" required placeholder="Cth: X RPL 1" class="block w-full bg-slate-50 border border-slate-200 rounded-[14px] py-3 px-4 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-sm font-semibold">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-slate-700 mb-1.5">Username</label>
+                                    <input type="text" id="reg-username" required class="block w-full bg-slate-50 border border-slate-200 rounded-[14px] py-3 px-4 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-sm font-semibold">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-1.5">Password</label>
+                                <input type="password" id="reg-password" required class="block w-full bg-slate-50 border border-slate-200 rounded-[14px] py-3 px-4 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-sm font-semibold">
+                            </div>
+                            <div class="pt-4">
+                                <button type="submit" class="w-full py-4 px-4 rounded-[14px] shadow-lg shadow-slate-900/20 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 hover:-translate-y-0.5 transition-all">
+                                    Buat Akun
+                                </button>
+                            </div>
+                        </form>
+                        <div class="mt-6 text-center pt-6 border-t border-slate-100">
+                            <button onclick="app.renderLogin()" class="text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">← Kembali ke Login</button>
+                        </div>
+                    </div>
+                </div>`;
+                document.getElementById('main-content').innerHTML = html;
+            },
+
+            renderTeacherDashboard: function() {
+                const myClasses = db.classes().filter(c => c.teacherId === this.currentUser.id);
+                let classesHtml = '';
+                
+                if (myClasses.length === 0) {
+                    classesHtml = `<div class="col-span-full py-20 px-6 text-center bg-white/50 backdrop-blur-sm rounded-[2rem] border border-dashed border-slate-300">
+                        <div class="w-16 h-16 bg-slate-100 rounded-2xl mx-auto flex items-center justify-center mb-5 text-slate-400">
+                            <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+                        </div>
+                        <h3 class="text-slate-900 font-black text-xl">Belum ada kelas</h3>
+                        <p class="text-slate-500 text-sm mt-2 font-medium">Mulai buat kelas digital pertamamu.</p>
+                    </div>`;
+                } else {
+                    myClasses.forEach(c => {
+                        const enrollCount = db.enrollments().filter(e => e.classId === c.id).length;
+                        const taskCount = db.tasks().filter(t => t.classId === c.id).length;
+                        const theme = this.getColorTheme(c.name);
+
+                        classesHtml += `
+                        <div onclick="app.viewClassDetail('${c.id}')" class="bg-white rounded-[2rem] border border-slate-100 p-6 sm:p-8 cursor-pointer hover-lift flex flex-col h-full shadow-sm relative overflow-hidden group">
+                            <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${theme.from} ${theme.to} opacity-[0.03] rounded-bl-[100px] -z-10 group-hover:scale-110 group-hover:opacity-[0.08] transition-all duration-500"></div>
+                            
+                            <div class="flex justify-between items-start mb-6">
+                                <div class="w-12 h-12 rounded-[14px] bg-gradient-to-br ${theme.from} ${theme.to} flex items-center justify-center text-white shadow-md">
+                                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002 2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-[9px] font-extrabold text-slate-400 uppercase tracking-widest mb-1">KODE AKSES</p>
+                                    <span class="px-3 py-1.5 bg-slate-50 border border-slate-200 text-slate-800 rounded-lg text-xs font-mono font-bold">${c.code}</span>
+                                </div>
+                            </div>
+                            <h3 class="text-xl font-black text-slate-900 mb-2 leading-tight group-hover:${theme.text} transition-colors">${c.name}</h3>
+                            <p class="text-sm font-medium text-slate-500 mb-8 line-clamp-2 flex-grow">${c.description || 'Tidak ada deskripsi'}</p>
+                            
+                            <div class="flex gap-4 pt-5 mt-auto border-t border-slate-50">
+                                <div class="flex items-center text-sm font-bold text-slate-600">
+                                    <span class="text-slate-300 mr-2"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg></span>
+                                    ${enrollCount} Siswa
+                                </div>
+                                <div class="flex items-center text-sm font-bold text-slate-600">
+                                    <span class="text-slate-300 mr-2"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg></span>
+                                    ${taskCount} Tugas
+                                </div>
+                            </div>
+                        </div>`;
+                    });
+                }
+
+                const html = `
+                <div class="w-full fade-in-up">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4">
+                        <div>
+                            <h1 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">Dashboard Instruktur</h1>
+                            <p class="text-slate-500 mt-2 text-sm sm:text-base font-medium">Kelola ruang kelas dan pantau progres siswa.</p>
+                        </div>
+                        <button onclick="app.showCreateClassForm()" class="w-full md:w-auto py-3.5 px-6 rounded-xl shadow-lg shadow-slate-900/20 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" /></svg>
+                            Buat Kelas Baru
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 sm:gap-8">
+                        ${classesHtml}
+                    </div>
+                </div>`;
+                document.getElementById('main-content').innerHTML = html;
+            },
+
+            showCreateClassForm: function() {
+                const html = `
+                <div class="w-full max-w-xl mx-auto fade-in-up">
+                    <button onclick="app.renderTeacherDashboard()" class="mb-6 flex items-center text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
+                        <svg class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                        Kembali
+                    </button>
+                    <div class="bg-white p-6 sm:p-10 rounded-[2rem] shadow-soft border border-slate-100">
+                        <h2 class="text-2xl font-black text-slate-900 mb-8">Buat Kelas Baru</h2>
+                        <form onsubmit="app.createClass(event)" class="space-y-5">
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Nama Mata Pelajaran</label>
+                                <input type="text" id="class-name" required placeholder="Cth: Pemrograman Dasar" class="block w-full bg-slate-50 border border-slate-200 rounded-[14px] py-3 px-4 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-sm font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700 mb-2">Deskripsi Singkat</label>
+                                <textarea id="class-desc" rows="3" placeholder="Tulis tujuan kelas ini..." class="block w-full bg-slate-50 border border-slate-200 rounded-[14px] py-3 px-4 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-sm font-semibold resize-none"></textarea>
+                            </div>
+                            <div class="pt-4">
+                                <button type="submit" class="w-full py-4 rounded-[14px] shadow-lg shadow-slate-900/20 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 hover:-translate-y-0.5 transition-all">
+                                    Simpan & Buat Kelas
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>`;
+                document.getElementById('main-content').innerHTML = html;
+            },
+
+            createClass: function(event) {
+                event.preventDefault();
+                const name = document.getElementById('class-name').value;
+                const desc = document.getElementById('class-desc').value;
+                const classes = db.classes();
+                const newClass = { id: this.generateId(), teacherId: this.currentUser.id, name, description: desc, code: Math.random().toString(36).substring(2, 8).toUpperCase() };
+                
+                classes.push(newClass);
+                db.setTable('classes', classes);
+                this.showAlert('Berhasil', `Kelas dibuat! Kode: ${newClass.code}`);
+                this.renderTeacherDashboard();
+            },
+
+            addLinkField: function() {
+                const container = document.getElementById('task-links-container');
+                const newField = document.createElement('div');
+                newField.className = 'flex gap-2 mt-2 fade-in-up';
+                newField.innerHTML = `
+                    <input type="url" name="task-link" placeholder="https://..." class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-sm font-semibold">
+                    <button type="button" onclick="this.parentElement.remove()" class="px-4 bg-slate-100 text-slate-500 rounded-xl hover:bg-rose-100 hover:text-rose-600 font-bold text-sm transition-colors shrink-0">Batal</button>
+                `;
+                container.appendChild(newField);
+            },
+
+            createTask: function(event, classId) {
+                event.preventDefault();
+                const title = document.getElementById('task-title').value;
+                const desc = document.getElementById('task-desc').value;
+                const topic = document.getElementById('task-topic').value;
+                const requireText = document.getElementById('task-require-text').checked;
+                
+                const linkInputs = document.querySelectorAll('input[name="task-link"]');
+                const links = Array.from(linkInputs).map(i => i.value.trim()).filter(v => v !== '');
+                
+                const tasks = db.tasks();
+                tasks.push({ id: this.generateId(), classId, title, description: desc, topic, requireText, links, createdAt: new Date().toISOString() });
+                db.setTable('tasks', tasks);
+                
+                this.showAlert('Berhasil', 'Tugas berhasil ditambahkan.');
+                this.viewClassDetail(classId); 
+            },
+
+            viewClassDetail: function(classId) {
+                const classData = db.classes().find(c => c.id === classId);
+                const classTasks = db.tasks().filter(t => t.classId === classId).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+                const allSubs = db.submissions();
+                const theme = this.getColorTheme(classData.name);
+                
+                let tasksHtml = '';
+                if (classTasks.length === 0) {
+                    tasksHtml = `<div class="p-8 text-center text-slate-500 font-medium bg-white rounded-[24px] border border-dashed border-slate-300">Belum ada tugas yang dibuat.</div>`;
+                } else {
+                    classTasks.forEach((t, index) => {
+                        const subs = allSubs.filter(s => s.taskId === t.id);
+                        let linkHtml = '';
+                        let taskLinks = t.links || (t.link ? [t.link] : []);
+                        
+                        if(taskLinks.length > 0) {
+                            linkHtml = '<div class="mt-4 flex flex-wrap gap-2">';
+                            taskLinks.forEach(l => { linkHtml += this.getLinkIcon(l); });
+                            linkHtml += '</div>';
+                        }
+
+                        tasksHtml += `
+                        <div class="relative pl-6 sm:pl-10 py-3 group">
+                            <div class="absolute left-2.5 sm:left-[17px] top-0 bottom-0 w-[2px] bg-slate-200 group-last:bottom-auto group-last:h-full"></div>
+                            <div class="absolute left-0 sm:left-1 top-5 w-6 h-6 rounded-full bg-white border-[3px] border-slate-300 z-10 flex items-center justify-center">
+                                <div class="w-1.5 h-1.5 bg-slate-300 rounded-full"></div>
+                            </div>
+                            
+                            <div class="bg-white border border-slate-100 rounded-[20px] p-5 sm:p-6 shadow-sm hover:shadow-soft transition-all">
+                                <div class="flex flex-col sm:flex-row justify-between items-start gap-4">
+                                    <div class="w-full">
+                                        <div class="flex flex-wrap items-center gap-2 mb-2">
+                                            <span class="px-2.5 py-1 ${theme.light} ${theme.text} rounded-md text-[9px] font-extrabold uppercase tracking-widest">${t.topic || 'Topik Umum'}</span>
+                                            ${!t.requireText ? `<span class="px-2.5 py-1 bg-slate-100 text-slate-500 rounded-md text-[9px] font-extrabold uppercase tracking-widest">Hanya Bacaan</span>` : ''}
+                                        </div>
+                                        <h4 class="text-lg font-black text-slate-900 leading-tight">${t.title}</h4>
+                                        <p class="text-sm font-medium text-slate-500 mt-2 line-clamp-3">${t.description}</p>
+                                        ${linkHtml}
+                                    </div>
+                                    <div class="shrink-0 w-full sm:w-auto">
+                                        <div class="bg-slate-50 border border-slate-200 p-3 rounded-xl text-center flex flex-col items-center justify-center h-full">
+                                            <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest mb-0.5">Laporan</p>
+                                            <p class="text-2xl font-black text-slate-800">${subs.length}</p>
+                                            <button onclick="app.viewTaskSubmissions('${t.id}', '${classId}')" class="mt-2 w-full py-2 px-3 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-slate-800 transition-colors">
+                                                Nilai & Feedback
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+                    });
+                }
+
+                const html = `
+                <div class="w-full fade-in-up">
+                    <button onclick="app.renderTeacherDashboard()" class="mb-6 flex items-center text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
+                        <svg class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                        Dashboard
+                    </button>
+                    
+                    <div class="bg-white rounded-[2rem] shadow-sm border border-slate-100 overflow-hidden mb-8">
+                        <div class="bg-gradient-to-br ${theme.from} ${theme.to} px-6 py-8 sm:px-10 sm:py-10 text-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 relative overflow-hidden">
+                            <div class="absolute -top-10 -right-10 w-40 h-40 bg-white opacity-[0.08] rounded-full blur-2xl"></div>
+                            <div class="relative z-10">
+                                <div class="inline-block px-3 py-1 bg-black/10 backdrop-blur-sm rounded-lg text-[10px] font-extrabold uppercase tracking-widest mb-3">Ruang Kelas</div>
+                                <h2 class="text-3xl sm:text-4xl font-black tracking-tight">${classData.name}</h2>
+                            </div>
+                            <div class="bg-white rounded-2xl p-4 text-center shadow-lg w-full sm:w-auto relative z-10">
+                                <p class="text-[10px] text-slate-500 uppercase font-extrabold tracking-widest mb-1">Kode Akses</p>
+                                <p class="text-2xl font-mono font-black text-slate-900 tracking-widest">${classData.code}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col lg:flex-row gap-8">
+                        <div class="w-full lg:w-1/3 order-1 lg:order-2">
+                            <div class="bg-white rounded-[2rem] border border-slate-100 p-6 lg:sticky lg:top-24 shadow-sm">
+                                <h3 class="text-lg font-black text-slate-900 mb-6 flex items-center">
+                                    <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center mr-3"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4" /></svg></span>
+                                    Buat Tugas
+                                </h3>
+                                <form onsubmit="app.createTask(event, '${classData.id}')" class="space-y-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Topik / Bab</label>
+                                        <input type="text" id="task-topic" required placeholder="Cth: Bab 1: Dasar Pemrograman" class="block w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-sm font-semibold">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Judul Tugas / Materi</label>
+                                        <input type="text" id="task-title" required placeholder="Cth: Memahami Tipe Data" class="block w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-sm font-semibold">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Instruksi Pembelajaran</label>
+                                        <textarea id="task-desc" required rows="3" placeholder="Arahan untuk siswa..." class="block w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-sm font-semibold resize-none"></textarea>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Link Pendukung (Opsional)</label>
+                                        <div id="task-links-container">
+                                            <input type="url" name="task-link" placeholder="https://..." class="block w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-sm font-semibold">
+                                        </div>
+                                        <button type="button" onclick="app.addLinkField()" class="mt-2 text-xs font-bold text-slate-500 hover:text-slate-900 transition-colors inline-flex items-center">
+                                            + Tambah link lain
+                                        </button>
+                                    </div>
+                                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                                        <label class="flex items-start cursor-pointer group">
+                                            <div class="flex items-center h-5 mt-0.5">
+                                                <input type="checkbox" id="task-require-text" checked class="w-4 h-4 text-slate-900 border-slate-300 rounded focus:ring-slate-900 accent-slate-900">
+                                            </div>
+                                            <div class="ml-3">
+                                                <span class="block text-sm font-bold text-slate-700">Butuh Jawaban Teks?</span>
+                                                <p class="text-[10px] font-medium text-slate-500 mt-0.5 leading-snug">Hapus centang jika hanya bacaan (siswa cukup lapor selesai).</p>
+                                            </div>
+                                        </label>
+                                    </div>
+                                    <button type="submit" class="w-full py-3 mt-4 rounded-xl shadow-lg shadow-slate-900/20 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 hover:-translate-y-0.5 transition-all">
+                                        Publikasikan Tugas
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="w-full lg:w-2/3 order-2 lg:order-1">
+                            <h3 class="text-xl font-black text-slate-900 mb-6 flex items-center pl-2">Daftar Tugas</h3>
+                            <div>${tasksHtml}</div>
+                        </div>
+                    </div>
+                </div>`;
+                document.getElementById('main-content').innerHTML = html;
+            },
+
+            viewTaskSubmissions: function(taskId, classId) {
+                const task = db.tasks().find(t => t.id === taskId);
+                const subs = db.submissions().filter(s => s.taskId === taskId).sort((a,b) => new Date(b.submittedAt) - new Date(a.submittedAt));
+                const allUsers = db.users();
+
+                let htmlContent = '';
+                if(subs.length === 0) {
+                    htmlContent = `<div class="p-10 text-center bg-white rounded-[24px] border border-dashed border-slate-300 text-slate-500 font-medium">Belum ada siswa yang mengirimkan laporan/jawaban.</div>`;
+                } else {
+                    subs.forEach(sub => {
+                        const student = allUsers.find(u => u.id === sub.studentId) || { name: 'Siswa Tidak Dikenal' };
+                        const subStatus = sub.status || 'pending';
+                        
+                        let statusBadge = '';
+                        if(subStatus === 'passed') statusBadge = '<span class="px-2.5 py-1 bg-emerald-100 text-emerald-700 rounded-md text-[10px] font-extrabold uppercase tracking-widest border border-emerald-200">Lulus ✅</span>';
+                        else if(subStatus === 'revision') statusBadge = '<span class="px-2.5 py-1 bg-rose-100 text-rose-700 rounded-md text-[10px] font-extrabold uppercase tracking-widest border border-rose-200">Minta Diulangi 🔄</span>';
+                        else statusBadge = '<span class="px-2.5 py-1 bg-amber-100 text-amber-700 rounded-md text-[10px] font-extrabold uppercase tracking-widest border border-amber-200">Menunggu ⏳</span>';
+
+                        htmlContent += `
+                        <div class="bg-white border border-slate-200 rounded-[20px] p-5 sm:p-6 mb-4 shadow-sm">
+                            <div class="flex justify-between items-center mb-4 border-b border-slate-100 pb-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center font-bold text-slate-600">${student.name.charAt(0)}</div>
+                                    <div>
+                                        <p class="text-sm font-black text-slate-900">${student.name}</p>
+                                        <p class="text-[10px] text-slate-500 font-medium mt-0.5">${new Date(sub.submittedAt).toLocaleString('id-ID')}</p>
+                                    </div>
+                                </div>
+                                ${statusBadge}
+                            </div>
+                            
+                            <div class="mb-5">
+                                <p class="text-[10px] text-slate-400 font-extrabold uppercase tracking-widest mb-1.5">Laporan / Jawaban Siswa:</p>
+                                <div class="bg-slate-50 p-4 rounded-xl text-sm font-medium text-slate-700 whitespace-pre-wrap border border-slate-100">${sub.answer}</div>
+                            </div>
+
+                            <div class="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100">
+                                <label class="block text-[10px] font-extrabold text-indigo-800 uppercase tracking-widest mb-2">Flash Back (Pesan Motivasi Guru):</label>
+                                <textarea id="feedback-${sub.id}" rows="2" class="block w-full bg-white border border-indigo-200 rounded-xl py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-sm font-medium mb-3 resize-none">${sub.feedback || ''}</textarea>
+                                
+                                <div class="flex flex-col sm:flex-row gap-2">
+                                    <button onclick="app.evaluateTask('${sub.id}', 'passed', '${taskId}', '${classId}')" class="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-colors">
+                                        Luluskan & Lanjut Materi ✅
+                                    </button>
+                                    <button onclick="app.evaluateTask('${sub.id}', 'revision', '${taskId}', '${classId}')" class="flex-1 py-2.5 bg-rose-600 text-white rounded-xl text-xs font-bold hover:bg-rose-700 transition-colors">
+                                        Minta Diulangi (Revisi) 🔄
+                                    </button>
+                                </div>
+                            </div>
+                        </div>`;
+                    });
+                }
+
+                const html = `
+                <div class="w-full max-w-3xl mx-auto fade-in-up">
+                    <button onclick="app.viewClassDetail('${classId}')" class="mb-6 flex items-center text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
+                        <svg class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                        Kembali ke Tugas Kelas
+                    </button>
+                    
+                    <div class="mb-8">
+                        <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Penilaian Tugas</h2>
+                        <p class="mt-1 text-slate-500 font-medium">Judul: <span class="font-bold">${task.title}</span></p>
+                    </div>
+
+                    <div>${htmlContent}</div>
+                </div>`;
+                document.getElementById('main-content').innerHTML = html;
+            },
+
+            evaluateTask: function(subId, status, taskId, classId) {
+                const feedbackInput = document.getElementById(`feedback-${subId}`).value;
+                let defaultFeedback = status === 'passed' 
+                    ? "Luar biasa! Pemahamanmu sangat baik. Terus pertahankan semangat belajarmu di materi berikutnya! 🚀" 
+                    : "Kamu sudah berusaha dengan baik, namun mari kita ulas dan perbaiki bagian ini agar pemahamanmu makin sempurna. Jangan menyerah! 💪";
+                
+                const finalFeedback = feedbackInput.trim() !== '' ? feedbackInput : defaultFeedback;
+                
+                const subs = db.submissions();
+                const subIndex = subs.findIndex(s => s.id === subId);
+                
+                if(subIndex > -1) {
+                    subs[subIndex].status = status;
+                    subs[subIndex].feedback = finalFeedback;
+                    db.setTable('submissions', subs);
+                    this.showAlert('Tersimpan', `Siswa dinyatakan ${status === 'passed' ? 'Lulus' : 'Perlu Diulang'}.`);
+                    this.viewTaskSubmissions(taskId, classId);
+                }
+            },
+
+            joinClass: function(event) {
+                event.preventDefault();
+                const code = document.getElementById('class-code').value.trim().toUpperCase();
+                const classToJoin = db.classes().find(c => c.code === code);
+                
+                if (!classToJoin) return this.showAlert('Gagal', 'Kode kelas salah atau tidak ditemukan!');
+                
+                const enrollments = db.enrollments();
+                if (enrollments.find(e => e.classId === classToJoin.id && e.studentId === this.currentUser.id)) {
+                    return this.showAlert('Info', 'Kamu sudah tergabung di kelas ini.');
+                }
+                
+                enrollments.push({ id: this.generateId(), classId: classToJoin.id, studentId: this.currentUser.id });
+                db.setTable('enrollments', enrollments);
+                this.showAlert('Sukses!', `Berhasil masuk ke ${classToJoin.name}`);
+                this.renderStudentDashboard();
+            },
+
+            renderStudentDashboard: function() {
+                const myEnrollments = db.enrollments().filter(e => e.studentId === this.currentUser.id);
+                const myClasses = db.classes().filter(c => myEnrollments.some(e => e.classId === c.id));
+                
+                let classesHtml = '';
+                if (myClasses.length === 0) {
+                    classesHtml = `<div class="col-span-full py-16 px-6 text-center bg-white/50 backdrop-blur-sm rounded-[2rem] border border-dashed border-slate-300">
+                        <h3 class="text-slate-900 font-black text-xl">Belum ada kelas aktif</h3>
+                        <p class="text-slate-500 text-sm mt-2 font-medium">Masukkan kode akses dari gurumu di atas.</p>
+                    </div>`;
+                } else {
+                    myClasses.forEach(c => {
+                        const teacher = db.users().find(u => u.id === c.teacherId) || { name: 'Instruktur' };
+                        const allTasks = db.tasks().filter(t => t.classId === c.id);
+                        const completedTasks = db.submissions().filter(s => s.studentId === this.currentUser.id && s.status === 'passed' && allTasks.some(t => t.id === s.taskId)).length;
+                        
+                        let progress = allTasks.length > 0 ? Math.round((completedTasks / allTasks.length) * 100) : 0;
+                        const theme = this.getColorTheme(c.name);
+
+                        classesHtml += `
+                        <div onclick="app.viewStudentClassDetail('${c.id}')" class="bg-white rounded-[2rem] border border-slate-100 p-6 sm:p-8 cursor-pointer hover-lift flex flex-col h-full shadow-sm relative overflow-hidden group">
+                            <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${theme.from} ${theme.to} opacity-[0.03] rounded-bl-[100px] -z-10 group-hover:scale-110 group-hover:opacity-[0.08] transition-all duration-500"></div>
+                            
+                            <div class="flex items-center gap-3 mb-5">
+                                <div class="w-10 h-10 rounded-[12px] ${theme.light} ${theme.text} flex items-center justify-center font-black text-sm">${teacher.name.charAt(0)}</div>
+                                <div>
+                                    <p class="text-[9px] text-slate-400 font-extrabold uppercase tracking-widest">Pengajar</p>
+                                    <p class="text-sm font-bold text-slate-800">${teacher.name}</p>
+                                </div>
+                            </div>
+                            <h3 class="text-xl font-black text-slate-900 mb-2 leading-tight">${c.name}</h3>
+                            <p class="text-sm font-medium text-slate-500 mb-8 line-clamp-2 flex-grow">${c.description || 'Ruang belajar'}</p>
+                            
+                            <div class="mt-auto pt-4 border-t border-slate-50">
+                                <div class="flex justify-between items-end mb-2">
+                                    <span class="text-xs font-extrabold text-slate-400 uppercase tracking-widest">Progres</span>
+                                    <span class="text-sm font-black ${theme.text}">${progress}%</span>
+                                </div>
+                                <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                                    <div class="h-full bg-gradient-to-r ${theme.from} ${theme.to} rounded-full transition-all duration-700 ease-out" style="width: ${progress}%"></div>
+                                </div>
+                            </div>
+                        </div>`;
+                    });
+                }
+
+                const html = `
+                <div class="w-full fade-in-up">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-6">
+                        <div>
+                            <h1 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">Ruang Belajarmu</h1>
+                            <p class="text-slate-500 mt-2 text-sm sm:text-base font-medium">Selesaikan tugasmu dan tingkatkan skillmu hari ini.</p>
+                        </div>
+                        <form onsubmit="app.joinClass(event)" class="w-full md:w-auto flex bg-white rounded-2xl shadow-soft border border-slate-200 overflow-hidden focus-within:ring-1 focus-within:ring-slate-900 focus-within:border-slate-900 transition-all p-1.5">
+                            <input type="text" id="class-code" required placeholder="Kode Kelas..." class="px-4 py-3 w-full md:w-48 border-none focus:outline-none focus:ring-0 text-sm font-bold text-slate-800 uppercase placeholder:normal-case placeholder:font-semibold bg-transparent">
+                            <button type="submit" class="px-6 py-3 bg-slate-900 text-white rounded-xl font-bold text-sm hover:bg-slate-800 transition-colors">
+                                Gabung
+                            </button>
+                        </form>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+                        ${classesHtml}
+                    </div>
+                </div>`;
+                document.getElementById('main-content').innerHTML = html;
+            },
+
+            viewStudentClassDetail: function(classId) {
+                const classData = db.classes().find(c => c.id === classId);
+                const classTasks = db.tasks().filter(t => t.classId === classId).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+                const allSubs = db.submissions();
+                const theme = this.getColorTheme(classData.name);
+                
+                const topics = [...new Set(classTasks.map(t => t.topic))];
+                const topicUnlocked = {};
+                let isPreviousTopicPassed = true;
+                
+                topics.forEach(topic => {
+                    topicUnlocked[topic] = isPreviousTopicPassed;
+                    const tasksInTopic = classTasks.filter(t => t.topic === topic);
+                    const allTasksInTopicPassed = tasksInTopic.every(t => {
+                        const sub = allSubs.find(s => s.taskId === t.id && s.studentId === this.currentUser.id);
+                        return sub && sub.status === 'passed';
+                    });
+                    isPreviousTopicPassed = isPreviousTopicPassed && allTasksInTopicPassed;
+                });
+
+                let tasksHtml = '';
+                if (classTasks.length === 0) {
+                    tasksHtml = `<div class="p-10 text-center bg-white rounded-[2rem] border border-dashed border-slate-300"><p class="text-slate-500 font-medium">Tugas belum diunggah.</p></div>`;
+                } else {
+                    classTasks.forEach((t, index) => {
+                        const submission = allSubs.find(s => s.taskId === t.id && s.studentId === this.currentUser.id);
+                        const subStatus = submission ? (submission.status || 'pending') : null;
+                        
+                        let isLocked = !topicUnlocked[t.topic];
+
+                        let studentLinkHtml = '';
+                        let taskLinks = t.links || (t.link ? [t.link] : []);
+
+                        if (taskLinks.length > 0) {
+                            studentLinkHtml = '<div class="mt-5 mb-2 flex flex-wrap gap-2">';
+                            taskLinks.forEach(l => {
+                                if(isLocked) {
+                                    studentLinkHtml += `<span class="inline-flex items-center px-4 py-2.5 rounded-[12px] bg-slate-50 border border-slate-200 text-slate-400 font-semibold text-sm cursor-not-allowed"><svg class="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg> Link Terkunci</span>`;
+                                } else {
+                                    studentLinkHtml += this.getLinkIcon(l);
+                                }
+                            });
+                            studentLinkHtml += '</div>';
+                        }
+
+                        if (isLocked) {
+                            tasksHtml += `
+                            <div class="relative pl-8 sm:pl-12 py-3 opacity-60 transition-all">
+                                <div class="absolute left-3.5 sm:left-[19px] top-0 bottom-0 w-[2px] bg-slate-200"></div>
+                                <div class="absolute left-0 sm:left-1 top-6 w-8 h-8 rounded-full bg-slate-100 border-2 border-slate-300 flex items-center justify-center z-10">
+                                    <svg class="w-4 h-4 text-slate-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"></path></svg>
+                                </div>
+                                <div class="bg-white border border-slate-200 rounded-[24px] p-5 sm:p-7 shadow-sm">
+                                    <div class="flex items-center gap-2 mb-3">
+                                        <div class="px-2.5 py-1 bg-slate-100 text-slate-500 rounded-md text-[9px] font-extrabold uppercase tracking-widest border border-slate-200 inline-block">Terkunci 🔒</div>
+                                        <span class="text-xs font-bold text-slate-400">${t.topic || 'Topik'}</span>
+                                    </div>
+                                    <h4 class="text-lg font-bold text-slate-500 leading-tight">${t.title}</h4>
+                                    <p class="text-sm text-slate-400 mt-2 font-medium">Tuntaskan semua materi di Bab/Topik sebelumnya untuk membuka bagian ini.</p>
+                                </div>
+                            </div>`;
+                        } else if (subStatus === 'passed') {
+                            tasksHtml += `
+                            <div class="relative pl-8 sm:pl-12 py-3">
+                                <div class="absolute left-3.5 sm:left-[19px] top-0 bottom-0 w-[2px] bg-emerald-200"></div>
+                                <div class="absolute left-0 sm:left-1 top-6 w-8 h-8 rounded-full bg-emerald-500 border-4 border-white shadow-md flex items-center justify-center z-10">
+                                    <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" d="M5 13l4 4L19 7" /></svg>
+                                </div>
+                                <div class="bg-white border border-emerald-200 rounded-[24px] p-5 sm:p-7 shadow-sm">
+                                    <div class="flex items-center gap-2 mb-3">
+                                        <div class="px-2.5 py-1 bg-emerald-100 text-emerald-700 rounded-md text-[9px] font-extrabold uppercase tracking-widest border border-emerald-200">Tuntas ✅</div>
+                                        <span class="text-xs font-bold text-slate-400">${t.topic || 'Topik'}</span>
+                                    </div>
+                                    <h4 class="text-xl font-black text-slate-900 leading-tight mb-2">${t.title}</h4>
+                                    ${studentLinkHtml}
+                                    
+                                    <div class="mt-6 bg-emerald-50 border border-emerald-200 p-4 rounded-xl">
+                                        <p class="text-[10px] font-extrabold text-emerald-800 uppercase tracking-widest mb-1.5">Flash Back (Catatan Guru):</p>
+                                        <p class="text-sm font-semibold text-emerald-900">${submission.feedback}</p>
+                                    </div>
+                                </div>
+                            </div>`;
+                        } else if (subStatus === 'pending' || subStatus === 'revision') {
+                            const isRev = subStatus === 'revision';
+                            const badgeColor = isRev ? 'bg-rose-100 text-rose-700 border-rose-200' : 'bg-amber-100 text-amber-700 border-amber-200';
+                            const badgeText = isRev ? 'Minta Diulangi 🔄' : 'Menunggu Penilaian Guru ⏳';
+                            const ringColor = isRev ? 'ring-rose-50 border-rose-200' : 'ring-amber-50 border-amber-200';
+
+                            tasksHtml += `
+                            <div class="relative pl-8 sm:pl-12 py-3">
+                                <div class="absolute left-3.5 sm:left-[19px] top-0 bottom-0 w-[2px] bg-slate-200"></div>
+                                <div class="absolute left-0 sm:left-1 top-6 w-8 h-8 rounded-full bg-white border-[3px] ${isRev ? 'border-rose-500' : 'border-amber-500'} shadow-md flex items-center justify-center z-10">
+                                    <div class="w-2 h-2 ${isRev ? 'bg-rose-500' : 'bg-amber-500'} rounded-full animate-pulse"></div>
+                                </div>
+                                <div class="bg-white border-2 rounded-[24px] p-5 sm:p-7 shadow-soft ring-4 ${ringColor}">
+                                    <div class="flex items-center gap-2 mb-3">
+                                        <div class="px-2.5 py-1 ${badgeColor} rounded-md text-[9px] font-extrabold uppercase tracking-widest border">${badgeText}</div>
+                                        <span class="text-xs font-bold text-slate-400">${t.topic || 'Topik'}</span>
+                                    </div>
+                                    <h4 class="text-xl font-black text-slate-900 leading-tight mb-2">${t.title}</h4>
+                                    <p class="text-sm text-slate-600 mb-4 whitespace-pre-wrap font-medium">${t.description}</p>
+                                    ${studentLinkHtml}
+                                    
+                                    ${submission.feedback ? `
+                                    <div class="mt-6 bg-slate-50 border border-slate-200 p-4 rounded-xl mb-4">
+                                        <p class="text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">Flash Back (Catatan Guru):</p>
+                                        <p class="text-sm font-semibold text-slate-800">${submission.feedback}</p>
+                                    </div>` : ''}
+
+                                    ${isRev ? `
+                                        <form onsubmit="app.submitTask(event, '${t.id}', '${classData.id}', ${t.requireText})" class="mt-4 border-t border-slate-100 pt-5">
+                                            ${t.requireText ? `
+                                                <div class="mb-4">
+                                                    <label class="block text-xs font-bold text-slate-700 mb-2">Perbaiki Jawabanmu:</label>
+                                                    <textarea id="answer-${t.id}" required rows="3" class="block w-full bg-white border border-slate-300 rounded-xl py-3 px-4 focus:outline-none focus:ring-1 focus:ring-slate-900 text-sm font-semibold resize-y">${submission.answer}</textarea>
+                                                </div>
+                                            ` : ''}
+                                            <button type="submit" class="w-full sm:w-auto py-3 px-6 rounded-xl shadow-lg shadow-slate-900/20 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 transition-all">
+                                                Kirim Ulang Jawaban
+                                            </button>
+                                        </form>
+                                    ` : ''}
+                                </div>
+                            </div>`;
+                        } else {
+                            tasksHtml += `
+                            <div class="relative pl-8 sm:pl-12 py-3">
+                                <div class="absolute left-3.5 sm:left-[19px] top-0 bottom-0 w-[2px] bg-slate-200"></div>
+                                <div class="absolute left-0 sm:left-1 top-6 w-8 h-8 rounded-full bg-white border-[3px] border-indigo-500 shadow-md flex items-center justify-center z-10">
+                                    <div class="w-2 h-2 bg-indigo-500 rounded-full animate-pulse"></div>
+                                </div>
+                                <div class="bg-white border-2 border-indigo-100 rounded-[24px] p-5 sm:p-7 shadow-soft ring-4 ring-indigo-50">
+                                    <div class="flex items-center gap-2 mb-3">
+                                        <div class="px-2.5 py-1 ${theme.light} ${theme.text} rounded-md text-[9px] font-extrabold uppercase tracking-widest border border-indigo-100">Sedang Dikerjakan</div>
+                                        <span class="text-xs font-bold text-slate-400">${t.topic || 'Topik'}</span>
+                                    </div>
+                                    <h4 class="text-xl font-black text-slate-900 leading-tight mb-2">${t.title}</h4>
+                                    <p class="text-sm text-slate-600 mb-5 whitespace-pre-wrap font-medium">${t.description}</p>
+                                    ${studentLinkHtml}
+                                    
+                                    <form onsubmit="app.submitTask(event, '${t.id}', '${classData.id}', ${t.requireText})" class="mt-6 border-t border-slate-100 pt-5">
+                                        ${t.requireText ? `
+                                            <div class="mb-4">
+                                                <label class="block text-xs font-bold text-slate-700 mb-2">Tulis Jawaban/Tanggapan</label>
+                                                <textarea id="answer-${t.id}" required rows="4" placeholder="Ketikkan jawabanmu di sini..." class="block w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:ring-1 focus:ring-slate-900 text-sm font-semibold resize-y"></textarea>
+                                            </div>
+                                            <button type="submit" class="w-full sm:w-auto py-3 px-6 rounded-xl shadow-lg shadow-slate-900/20 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 transition-all">
+                                                Kirim Jawaban
+                                            </button>
+                                        ` : `
+                                            <p class="text-[11px] font-bold text-slate-500 mb-3 uppercase tracking-wider">Pelajari materi di atas lalu laporkan selesai</p>
+                                            <button type="submit" class="w-full sm:w-auto py-3.5 px-6 rounded-xl shadow-lg shadow-slate-900/20 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 transition-all flex items-center justify-center">
+                                                <svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                                Lapor Selesai Membaca
+                                            </button>
+                                        `}
+                                    </form>
+                                </div>
+                            </div>`;
+                        }
+                    });
+                }
+
+                const html = `
+                <div class="w-full max-w-4xl mx-auto fade-in-up">
+                    <button onclick="app.renderStudentDashboard()" class="mb-6 flex items-center text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
+                        <svg class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                        Dashboard
+                    </button>
+                    
+                    <div class="bg-white rounded-[2rem] shadow-sm border border-slate-100 overflow-hidden mb-10">
+                        <div class="bg-gradient-to-br ${theme.from} ${theme.to} px-6 py-8 sm:px-12 sm:py-12 text-white relative overflow-hidden">
+                            <div class="absolute -top-10 -right-10 w-40 h-40 bg-white opacity-[0.08] rounded-full blur-2xl"></div>
+                            <h2 class="text-3xl sm:text-4xl font-black tracking-tight relative z-10">${classData.name}</h2>
+                            <p class="mt-2 text-white/80 font-medium text-sm sm:text-base relative z-10">${classData.description || 'Selesaikan tugas belajarmu satu per satu.'}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="pl-2 sm:pl-4">${tasksHtml}</div>
+                </div>`;
+                document.getElementById('main-content').innerHTML = html;
+            },
+
+            submitTask: function(event, taskId, classId, isRequireText) {
+                event.preventDefault();
+                
+                let answer = "Siswa melaporkan telah selesai membaca materi.";
+                if (isRequireText) {
+                    const inputEl = document.getElementById(`answer-${taskId}`);
+                    if(!inputEl || inputEl.value.trim() === '') return; 
+                    answer = inputEl.value;
+                }
+                
+                const submissions = db.submissions();
+                const existingIndex = submissions.findIndex(s => s.taskId === taskId && s.studentId === this.currentUser.id);
+                
+                if (existingIndex > -1) {
+                    submissions[existingIndex].answer = answer;
+                    submissions[existingIndex].status = 'pending';
+                    submissions[existingIndex].submittedAt = new Date().toISOString();
+                } else {
+                    submissions.push({ id: this.generateId(), taskId, studentId: this.currentUser.id, answer, status: 'pending', feedback: '', submittedAt: new Date().toISOString() });
+                }
+
+                db.setTable('submissions', submissions);
+                this.showAlert('Terkirim!', 'Laporan berhasil dikirim, menunggu penilaian dari Guru.');
+                this.viewStudentClassDetail(classId);
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => window.app.init());
+    </script>
+</body>
+</html>
