@@ -91,14 +91,14 @@
                     <span class="font-black text-lg sm:text-2xl tracking-tight text-slate-900">LMS <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-fuchsia-500">Bontimedia</span></span>
                 </div>
                 <div class="flex items-center" id="nav-menu">
-                    <!-- Dynamic Menu -->
+                    <!-- Dynamic Navigation Menu -->
                 </div>
             </div>
         </div>
     </nav>
 
     <main class="flex-grow flex flex-col max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 w-full" id="main-content">
-        <!-- Content injected here -->
+        <!-- Dynamic content injected here -->
     </main>
 
     <div id="alert-container" class="alert-box bg-white border-l-4 rounded-xl shadow-xl p-4 sm:p-5 w-[calc(100%-40px)] sm:w-auto sm:max-w-sm flex flex-col gap-1 ring-1 ring-slate-100">
@@ -107,7 +107,7 @@
     </div>
 
     <script>
-        const SCRIPT_URL = ''; // Tempelkan URL Google Apps Script Anda di sini
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwFykn91m1z4NnKS4khkxlB_QmnCUsKXbfr-s4hkrK7HoH79sla6eHhnA6gJ7wUHJsc/exec'; // Tempelkan URL Google Apps Script Anda di sini
 
         const db = {
             data: {
@@ -127,6 +127,7 @@
                         const result = await response.json();
                         if (result.status === 'success' && result.data) {
                             this.data = { ...this.data, ...result.data };
+                            this.saveLocal();
                         }
                     } catch (e) {
                         console.error('Offline mode fallback.', e);
@@ -138,7 +139,9 @@
             },
             loadLocal: function() {
                 const localData = localStorage.getItem('lms_data');
-                if (localData) this.data = JSON.parse(localData);
+                if (localData) {
+                    try { this.data = JSON.parse(localData); } catch(e) {}
+                }
             },
             saveLocal: function() {
                 localStorage.setItem('lms_data', JSON.stringify(this.data));
@@ -164,16 +167,15 @@
             currentUser: null,
 
             init: async function() {
-                // Tampilkan halaman dengan cepat menggunakan local cache dulu jika ada
                 db.loadLocal();
-                this.render();
-                
-                // Ambil data terbaru dari server di background (non-blocking) tanpa membuat user menunggu lama
-                await db.init();
                 const savedUser = localStorage.getItem('lms_currentUser');
                 if (savedUser) {
-                    this.currentUser = JSON.parse(savedUser);
+                    try { this.currentUser = JSON.parse(savedUser); } catch(e) {}
                 }
+                this.render();
+                
+                // Fetch latest data from server in background
+                await db.init();
                 this.render();
             },
 
@@ -226,7 +228,6 @@
                 const user = String(document.getElementById('username').value).trim();
                 const pass = String(document.getElementById('password').value).trim();
                 
-                // Pencarian user instant
                 const foundUser = db.users().find(u => String(u.username) === user && String(u.password) === pass);
                 if (foundUser) {
                     this.currentUser = foundUser;
@@ -289,14 +290,6 @@
                     `;
                     this.currentUser.role === 'teacher' ? this.renderTeacherDashboard() : this.renderStudentDashboard();
                 }
-            },
-
-            renderLoading: function() {
-                document.getElementById('main-content').innerHTML = `
-                    <div class="flex flex-col justify-center items-center h-[60vh] w-full fade-in-up">
-                        <div class="w-12 h-12 border-4 border-slate-200 border-t-slate-900 rounded-full animate-spin mb-4"></div>
-                        <p class="text-slate-500 font-bold text-sm animate-pulse">Menyiapkan Sistem...</p>
-                    </div>`;
             },
 
             renderLogin: function() {
@@ -522,7 +515,7 @@
                 if (classTasks.length === 0) {
                     tasksHtml = `<div class="p-8 text-center text-slate-500 font-medium bg-white rounded-[24px] border border-dashed border-slate-300">Belum ada tugas yang dibuat.</div>`;
                 } else {
-                    classTasks.forEach((t, index) => {
+                    classTasks.forEach((t) => {
                         const subs = allSubs.filter(s => s.taskId === t.id);
                         let linkHtml = '';
                         let taskLinks = t.links || (t.link ? [t.link] : []);
@@ -842,7 +835,7 @@
                 if (classTasks.length === 0) {
                     tasksHtml = `<div class="p-10 text-center bg-white rounded-[2rem] border border-dashed border-slate-300"><p class="text-slate-500 font-medium">Tugas belum diunggah.</p></div>`;
                 } else {
-                    classTasks.forEach((t, index) => {
+                    classTasks.forEach((t) => {
                         const submission = allSubs.find(s => s.taskId === t.id && s.studentId === this.currentUser.id);
                         const subStatus = submission ? (submission.status || 'pending') : null;
                         
